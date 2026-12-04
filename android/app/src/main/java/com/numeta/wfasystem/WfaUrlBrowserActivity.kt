@@ -167,7 +167,7 @@ class WfaUrlBrowserActivity : AppCompatActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         WfaTrackingState.recordAppInteraction(isKey = true)
         return super.dispatchKeyEvent(event)
     }
