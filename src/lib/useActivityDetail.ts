@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getActiveWindowInfo } from './activeWindow';
 import { takeInputCounts } from './inputCounts';
-import { getSystemIdleSeconds, isDesktopApp } from './systemIdle';
+import { getSystemIdleSeconds, isNativeTrackerApp } from './systemIdle';
 import { dbRef, set as fbSet, get as fbGet } from './firebase';
 const DEFAULT_IDLE_THRESHOLD_SECONDS = 60;
 
@@ -80,7 +80,7 @@ export function useActivityDetail({ active, userId, date, idleThresholdSeconds =
   };
 
   useEffect(() => {
-    if (!active || !isDesktopApp) return;
+    if (!active || !isNativeTrackerApp) return;
     let cancelled = false;
     const curBlockStart = Math.floor(Date.now() / BLOCK_MS) * BLOCK_MS;
     newBlock(curBlockStart);

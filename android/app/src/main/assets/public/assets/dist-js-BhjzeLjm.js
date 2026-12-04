@@ -1,0 +1,1 @@
+import{i}from"./App-DKaUqz6b.js";import"./index-BbNlM7YG.js";import"./charts-BG5M-PAx.js";import"./firebase-CKTNP8-d.js";async function p(t=0){await i("plugin:process|exit",{code:t})}async function e(){await i("plugin:process|restart")}export{p as exit,e as relaunch};

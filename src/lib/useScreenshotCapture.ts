@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { HubstaffSettings } from '../types';
 import { dbRef, set, serverTimestamp } from './firebase';
 import { uploadScreenshot } from './screenshotClient';
+import { isAndroidApp, WfaNative } from './mobileBridge';
+import { isDesktopApp } from './systemIdle';
 
 interface Args {
   active: boolean;
@@ -98,11 +100,24 @@ export function useScreenshotCapture(args: Args): CaptureStatus {
   const captureOnce = async () => {
     const { settings, date, notify } = argsRef.current;
     try {
-      const image = await invoke<string>('capture_screenshot', {
-        maxWidth: settings.screenshotMaxWidth,
-        quality: settings.screenshotQuality,
-        blur: settings.screenshotBlur,
-      });
+      let image = '';
+      if (isDesktopApp) {
+        image = await invoke<string>('capture_screenshot', {
+          maxWidth: settings.screenshotMaxWidth,
+          quality: settings.screenshotQuality,
+          blur: settings.screenshotBlur,
+        });
+      } else if (isAndroidApp) {
+        const res = await WfaNative.captureScreenshot({
+          maxWidth: settings.screenshotMaxWidth,
+          quality: settings.screenshotQuality,
+          blur: settings.screenshotBlur,
+        });
+        image = res?.image || '';
+      } else {
+        return;
+      }
+      if (!image) throw new Error('Hasil tangkap layar kosong');
       queueRef.current.push({ image, ts: Date.now(), date, attempts: 0, activityPct: argsRef.current.getActivity?.() ?? null });
       if (queueRef.current.length > MAX_QUEUE) {
         queueRef.current.shift();

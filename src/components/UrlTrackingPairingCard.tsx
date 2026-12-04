@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Chrome, Copy, KeyRound, RotateCcw, Wifi, WifiOff } from 'lucide-react';
+import { Check, Chrome, Copy, ExternalLink, Globe, KeyRound, RotateCcw, Wifi, WifiOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-
+import { isAndroidApp, WfaNative } from '../lib/mobileBridge';
+import { getRuntimeConfig } from '../lib/runtimeConfig';
+import { getTodayDateString } from '../data/initialData';
 
 const genToken = (): string => {
   const bytes = new Uint8Array(18);
@@ -9,18 +11,42 @@ const genToken = (): string => {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 };
 
-/** Kartu untuk karyawan: buat & salin kode pasang ekstensi pelacakan alamat (URL). */
-export const UrlTrackingPairingCard: React.FC = () => {
-  const { currentUser, updateUser, showToast } = useApp();
+/** Kartu untuk karyawan: buat & salin kode pasang ekstensi pelacakan alamat (URL), atau buka Browser Kerja di APK Android. */
+export const UrlTrackingPairingCard: React.FC<{ isTracking?: boolean }> = ({ isTracking = false }) => {
+  const { currentUser, updateUser, showToast, selectedDate } = useApp();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [workUrl, setWorkUrl] = useState('https://www.google.com');
 
   const handleGenerate = () => {
     setBusy(true);
     const token = genToken();
     updateUser(currentUser.id, { urlTrackerToken: token });
     setBusy(false);
-    showToast('Kode pasang dibuat. Salin dan masukkan ke ekstensi browser Anda.', 'success');
+    if (!isAndroidApp) {
+      showToast('Kode pasang dibuat. Salin dan masukkan ke ekstensi browser Anda.', 'success');
+    }
+  };
+
+  const handleOpenWorkBrowser = async (targetUrl?: string) => {
+    let token = currentUser.urlTrackerToken;
+    if (!token) {
+      token = genToken();
+      updateUser(currentUser.id, { urlTrackerToken: token });
+    }
+    const cfg = getRuntimeConfig();
+    try {
+      await WfaNative.openWorkBrowser({
+        url: targetUrl || workUrl || 'https://www.google.com',
+        databaseUrl: cfg.firebase.databaseURL,
+        dbRoot: cfg.dbRoot,
+        userId: currentUser.id,
+        token,
+        date: selectedDate || getTodayDateString(),
+      });
+    } catch {
+      showToast('Gagal membuka Browser Kerja Android.', 'warning');
+    }
   };
 
   const pairingCode = currentUser.urlTrackerToken ? `${currentUser.id}.${currentUser.urlTrackerToken}` : '';
@@ -29,6 +55,7 @@ export const UrlTrackingPairingCard: React.FC = () => {
   // yang mengamati alamat aplikasi ini akan otomatis membaca & menyambungkan diri — karyawan
   // tidak perlu menyalin apa pun secara manual selama ekstensi sudah dipasang & dikonfigurasi IT.
   useEffect(() => {
+    if (isAndroidApp) return;
     if (pairingCode) document.documentElement.setAttribute('data-wfa-pairing', pairingCode);
     return () => document.documentElement.removeAttribute('data-wfa-pairing');
   }, [pairingCode]);
@@ -36,6 +63,7 @@ export const UrlTrackingPairingCard: React.FC = () => {
   type ExtStatus = 'unknown' | 'disconnected' | 'connected' | 'tracking';
   const [extStatus, setExtStatus] = useState<ExtStatus>('unknown');
   useEffect(() => {
+    if (isAndroidApp) return;
     const onStatus = (e: Event) => {
       const d = (e as CustomEvent).detail as { paired?: boolean; tracking?: boolean; urlTrackingOn?: boolean } | undefined;
       if (!d) return;
@@ -58,6 +86,49 @@ export const UrlTrackingPairingCard: React.FC = () => {
       showToast('Gagal menyalin. Salin manual dari kotak di atas.', 'warning');
     }
   };
+
+  if (isAndroidApp) {
+    return (
+      <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
+            <Globe className="w-4 h-4 text-blue-600" />
+            <span>Browser Kerja (Pelacak Alamat / URL)</span>
+          </div>
+          <span
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-extrabold uppercase border ${
+              isTracking
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-100 text-slate-500 border-slate-200'
+            }`}
+          >
+            {isTracking ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+            {isTracking ? 'Siap Mencatat' : 'Timer Belum Aktif'}
+          </span>
+        </div>
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          Gunakan Browser Kerja di dalam aplikasi ini untuk membuka situs kerja (Google, Docs, Sheets, Canva, YouTube, dll). Alamat yang dibuka otomatis tercatat saat timer Hubstaff aktif.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            value={workUrl}
+            onChange={(e) => setWorkUrl(e.target.value)}
+            placeholder="https://www.google.com"
+            className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            type="button"
+            onClick={() => handleOpenWorkBrowser()}
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 shadow-xs"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Buka Browser Kerja</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">

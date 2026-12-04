@@ -21,7 +21,8 @@ import {
   Download
 } from 'lucide-react';
 import { SidebarMenuId } from './Sidebar';
-import { isDesktopApp, getSystemIdleSeconds } from '../lib/systemIdle';
+import { isDesktopApp, isAndroidApp, isNativeTrackerApp, getSystemIdleSeconds } from '../lib/systemIdle';
+import { WfaNative, WfaNativePermissionsStatus } from '../lib/mobileBridge';
 import { isScreenshotConfigured, isFeatureEnabledForDivision, formatClock } from '../utils/hubstaffUtils';
 import { dbRef, set as fbSet } from '../lib/firebase';
 import { UrlTrackingPairingCard } from './UrlTrackingPairingCard';
@@ -118,7 +119,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
   // Pengaturan dari HRD dibaca lewat ref supaya perubahan berlaku tanpa memulai ulang timer.
   const hsRef = React.useRef(hubstaffSettings);
   hsRef.current = hubstaffSettings;
-  const activityOn = isDesktopApp && isFeatureEnabledForDivision(hubstaffSettings, 'activity', currentUser.division);
+  const activityOn = isNativeTrackerApp && isFeatureEnabledForDivision(hubstaffSettings, 'activity', currentUser.division);
   const targetSeconds = hubstaffSettings.targetHoursPerDay * 3600;
 
   // Status kelengkapan persiapan kerja
@@ -126,7 +127,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
   const isAbsenSiangDone = !!entry.absenSiang;
   const isTodoListDone = entry.todos.length > 0;
   const isReadyForHubstaff = isAbsenPagiDone && isTodoListDone;
-  const showInstallBanner = !isDesktopApp && (REQUIRE_DESKTOP_FOR_TRACKING || !!DESKTOP_DOWNLOAD_URL);
+  const showInstallBanner = !isNativeTrackerApp && (REQUIRE_DESKTOP_FOR_TRACKING || !!DESKTOP_DOWNLOAD_URL);
 
   // Sumber kebenaran total waktu tracking adalah entry.hubstaffSeconds di Firebase (per akun,
   // per TANGGAL — jadi otomatis "reset" tiap hari karena entry-nya sendiri per-tanggal, dan
@@ -157,8 +158,28 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
     idleThresholdSeconds: hubstaffSettings.idleThresholdSeconds,
   });
 
+  const [androidPerms, setAndroidPerms] = useState<WfaNativePermissionsStatus | null>(null);
+  const refreshAndroidPerms = async () => {
+    if (!isAndroidApp) return;
+    try {
+      const p = await WfaNative.getPermissionsStatus();
+      setAndroidPerms(p);
+    } catch {
+      /* abaikan */
+    }
+  };
+  useEffect(() => {
+    if (!isAndroidApp) return;
+    void refreshAndroidPerms();
+    const onResume = () => {
+      if (!document.hidden) void refreshAndroidPerms();
+    };
+    document.addEventListener('visibilitychange', onResume);
+    return () => document.removeEventListener('visibilitychange', onResume);
+  }, []);
+
   const shots = useScreenshotCapture({
-    active: isTracking && isDesktopApp && screenshotOn,
+    active: isTracking && isNativeTrackerApp && screenshotOn && (!isAndroidApp || !!androidPerms?.screenCaptureGranted),
     settings: hubstaffSettings,
     user: { id: currentUser.id, name: currentUser.name },
     date: entry.date,
@@ -203,7 +224,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
     const dA = Math.max(0, a.active - shotSnapRef.current.active);
     const dI = Math.max(0, a.idle - shotSnapRef.current.idle);
     shotSnapRef.current = { active: a.active, idle: a.idle };
-    if (!isFeatureEnabledForDivision(hsRef.current, 'activity', currentUser.division) || !isDesktopApp || dA + dI <= 0) return null;
+    if (!isFeatureEnabledForDivision(hsRef.current, 'activity', currentUser.division) || !isNativeTrackerApp || dA + dI <= 0) return null;
     return Math.round((dA / (dA + dI)) * 100);
   };
   const lastPollRef = React.useRef(Date.now());
@@ -223,7 +244,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
   // Heartbeat RINGAN ke node `trackingStatus/{uid}` milik sendiri. Isinya sudah LENGKAP (durasi,
   // aktivitas, idle) karena Monitor Hubstaff membaca node ini secara langsung (live) — bukan dari
   // `entries`. Node ini hanya didengarkan oleh halaman Monitor, jadi tidak membebani karyawan lain.
-  const trackActivity = () => isDesktopApp && isFeatureEnabledForDivision(hsRef.current, 'activity', currentUser.division);
+  const trackActivity = () => isNativeTrackerApp && isFeatureEnabledForDivision(hsRef.current, 'activity', currentUser.division);
   const pushHeartbeat = (tracking: boolean, total: number = getTotalNow()) => {
     fbSet(dbRef(`trackingStatus/${currentUser.id}`), {
       tracking,
@@ -278,6 +299,9 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
     persistTimer();
     setTrackedSeconds(total);
     setIsTracking(false);
+    if (isAndroidApp) {
+      void WfaNative.stopTrackingService().catch(() => undefined);
+    }
     return total;
   };
 
@@ -482,16 +506,36 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
   const activityTotal = activity.active + activity.idle;
   const activityPercent = activityTotal > 0 ? Math.round((activity.active / activityTotal) * 100) : null;
 
-  const handleToggleTimer = () => {
+  const handleToggleTimer = async () => {
     if (!isReadyForHubstaff) {
       showToast('Selesaikan absen pagi dan to-do list terlebih dahulu!', 'warning');
       return;
     }
-    if (!isTracking && REQUIRE_DESKTOP_FOR_TRACKING && !isDesktopApp) {
-      showToast('Install aplikasi desktop WFA System untuk memulai tracking.', 'warning');
+    if (!isTracking && REQUIRE_DESKTOP_FOR_TRACKING && !isNativeTrackerApp) {
+      showToast('Install aplikasi WFA System untuk memulai tracking.', 'warning');
       return;
     }
     if (!isTracking) {
+      if (isAndroidApp) {
+        try {
+          await WfaNative.requestNotificationPermission().catch(() => undefined);
+          let perms = await WfaNative.getPermissionsStatus();
+          if (screenshotOn && !perms.screenCaptureGranted) {
+            const capRes = await WfaNative.requestScreenCapturePermission();
+            if (!capRes?.granted) {
+              showToast('Izin tangkap layar ditolak — screenshot otomatis tidak akan aktif.', 'warning');
+            }
+            perms = await WfaNative.getPermissionsStatus();
+          }
+          setAndroidPerms(perms);
+          await WfaNative.startTrackingService({
+            title: 'WFA Numeta • Tracking Aktif',
+            text: 'Time tracking Hubstaff sedang berjalan di latar belakang',
+          });
+        } catch {
+          showToast('Layanan latar belakang Android tidak dapat dimulai sepenuhnya.', 'warning');
+        }
+      }
       startRunning();
       pushStats(true);
       showToast('Timer Hubstaff dimulai! Time tracking aktif.', 'success');
@@ -563,16 +607,92 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
             <li>
               Tangkap layar {hubstaffSettings.screenshotCount}x setiap {hubstaffSettings.screenshotWindowMinutes} menit
               pada waktu acak{hubstaffSettings.screenshotBlur ? ' (diburamkan)' : ''}
-              {isDesktopApp ? '.' : ' (hanya lewat aplikasi desktop).'}
+              {isNativeTrackerApp ? '.' : ' (hanya lewat aplikasi desktop / APK Android).'}
             </li>
           )}
           {urlTrackingOn && (
-            <li>Alamat situs yang dibuka di browser (Chrome/Edge), lewat ekstensi yang Anda pasang sendiri.</li>
+            <li>
+              {isAndroidApp
+                ? 'Alamat situs yang dibuka melalui Browser Kerja di dalam aplikasi.'
+                : 'Alamat situs yang dibuka di browser (Chrome/Edge), lewat ekstensi yang Anda pasang sendiri.'}
+            </li>
           )}
         </ul>
       </div>
 
-      {urlTrackingOn && <UrlTrackingPairingCard />}
+      {isAndroidApp && (
+        <div className="p-4 rounded-2xl border border-blue-200 bg-blue-50/60 space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-bold text-slate-900 flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-blue-600" />
+              <span>Izin Tracking Android (APK)</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void refreshAndroidPerms()}
+              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 font-semibold text-[11px] flex items-center gap-1 hover:bg-slate-50"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Cek Status</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {screenshotOn && (
+              <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-slate-800">Tangkap Layar</div>
+                  <div className="text-[11px] text-slate-500">
+                    {androidPerms?.screenCaptureGranted ? 'Diizinkan untuk sesi ini' : 'Perlu izin rekam layar'}
+                  </div>
+                </div>
+                {androidPerms?.screenCaptureGranted ? (
+                  <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                    Aktif
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await WfaNative.requestScreenCapturePermission().catch(() => undefined);
+                      await refreshAndroidPerms();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"
+                  >
+                    Izinkan
+                  </button>
+                )}
+              </div>
+            )}
+            {hubstaffSettings.featureActivity && (
+              <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-slate-800">Deteksi Aplikasi Aktif</div>
+                  <div className="text-[11px] text-slate-500">
+                    {androidPerms?.usageStatsGranted ? 'Akses Penggunaan aktif' : 'Aktifkan Akses Penggunaan'}
+                  </div>
+                </div>
+                {androidPerms?.usageStatsGranted ? (
+                  <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                    Aktif
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await WfaNative.openUsageAccessSettings().catch(() => undefined);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]"
+                  >
+                    Buka Pengaturan
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {urlTrackingOn && <UrlTrackingPairingCard isTracking={isTracking} />}
 
       {/* CARD 1: STATUS PERSIAPAN KERJA */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
@@ -834,7 +954,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
           </div>
         )}
 
-        {isDesktopApp && screenshotOn && (
+        {isNativeTrackerApp && screenshotOn && (
           <p className="text-[11px] text-slate-500">
             Tangkap layar: {shots.uploaded} terunggah
             {shots.pending > 0 ? ` • ${shots.pending} menunggu` : ''}

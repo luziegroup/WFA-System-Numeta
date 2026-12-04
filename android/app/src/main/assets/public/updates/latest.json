@@ -1,0 +1,11 @@
+{
+  "version": "1.0.1",
+  "notes": "Perbaikan sinkron database web dan aplikasi",
+  "pub_date": "2026-10-30T08:19:24.292Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSNEh5RHc0WTUvQy9VWUw4dzh6eDJiNlIyS2FBZCtFZnA5dHZsWUIyYjJlNG4vSnN0eDFQYUNBekRkUWdVU01SbTdJcjJqUWZxLytlWHNsS0JDRHJJREpkN1lmOXdRNUFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMzQ3MDU3CWZpbGU6V0ZBIE51bWV0YV8xLjAuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjEKM3FnNjUvSWVsN3cyODlDS29UT0xnZ3lWNlVxTlBUWHRNSTRmemV2YnBRTU1TeFRhVnhIdGRydFJRVHZQU2pBM2FRQ1htWW1ZM1MrN2JLNTltajMvQ3c9PQo=",
+      "url": "https://wfa-system-numeta.vercel.app/updates/wfa-system_1.0.1_x64-setup.exe"
+    }
+  }
+}
