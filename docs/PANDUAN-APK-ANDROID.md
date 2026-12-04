@@ -1,4 +1,4 @@
-# Panduan Build APK Android (Capacitor + Native Kotlin)
+# Panduan Build APK Android (GitHub Actions & Android Studio)
 
 Proyek ini sudah dilengkapi kerangka **Capacitor 7** dan kode native **Kotlin** di folder `android/` sehingga aplikasi WFA System dapat di-build menjadi file `.apk` untuk HP Android dengan fitur yang mendekati aplikasi desktop:
 
@@ -13,7 +13,19 @@ Proyek ini sudah dilengkapi kerangka **Capacitor 7** dan kode native **Kotlin** 
 
 ---
 
-## Cara Build File `.apk` di Komputer Anda
+## Cara 1 (Paling Praktis): Build Otomatis via GitHub Actions (Tanpa Android Studio)
+
+File workflow sudah tersedia di `.github/workflows/build-android-apk.yml`.
+
+1. **Push** seluruh kode proyek ini ke repositori GitHub Anda (branch `main` atau `master`).
+2. Buka repositori Anda di GitHub → klik tab **Actions**.
+3. Pilih workflow **Build Android APK** (berjalan otomatis setiap kali ada `push`, atau klik **Run workflow** untuk menjalankan manual).
+4. Setelah statusnya hijau (selesai, sekitar 3–5 menit), klik hasil run tersebut, lalu gulir ke bagian **Artifacts** di bagian bawah.
+5. Klik **WFA-Numeta-APK** untuk mengunduh file zip berisi **`WFA-Numeta.apk`**. Ekstrak zip-nya dan kirim/instal file `.apk` di HP Android.
+
+---
+
+## Cara 2: Build Manual di Komputer dengan Android Studio
 
 ### Prasyarat
 - **Node.js 20 atau 22**
@@ -25,14 +37,6 @@ Proyek ini sudah dilengkapi kerangka **Capacitor 7** dan kode native **Kotlin** 
    npm install
    npm run android:sync
    ```
-2. Buka folder `android/` di Android Studio (atau jalankan):
-   ```bash
-   npm run android:open
-   ```
-3. Tunggu proses **Gradle Sync** di Android Studio selesai.
-4. Untuk membuat `.apk` siap pasang di HP:
-   - Pilih menu **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-   - Setelah selesai, klik **locate** untuk mengambil file `app-debug.apk` (berada di `android/app/build/outputs/apk/debug/app-debug.apk`).
-   - Untuk versi produksi yang ditandatangani (*signed release*), gunakan **Build → Generate Signed Bundle / APK → APK**.
-
-> **Tips:** Setiap kali Anda mengubah kode React/Vite di `src/`, jalankan `npm run android:sync` sebelum build ulang `.apk` di Android Studio.
+2. Buka **Android Studio** → pilih **Open** → arahkan ke folder `android/` di dalam proyek ini.
+3. Tunggu proses **Gradle Sync** selesai.
+4. Pilih menu **Build → Build Bundle(s) / APK(s) → Build APK(s)**, lalu ambil file `.apk` di `android/app/build/outputs/apk/debug/app-debug.apk`.
