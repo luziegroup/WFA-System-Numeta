@@ -5,7 +5,6 @@ import {
   FileText,
   Laptop,
   Smartphone,
-  ExternalLink,
   HelpCircle,
   CheckCircle2,
   Lock,
@@ -32,6 +31,10 @@ import { useScreenshotCapture } from '../lib/useScreenshotCapture';
 /** Link download installer aplikasi desktop WFA System (mis. link Google Drive).
  *  Tempel link di antara tanda kutip. Selama masih kosong, tidak ada yang berubah di tampilan. */
 const DESKTOP_DOWNLOAD_URL = 'https://drive.google.com/file/d/1CT14PkXQpyhX36-xUIJFgO0iZDMBH7i7/view?usp=sharing';
+
+/** Link download aplikasi Android (.apk) WFA System (mis. link Google Drive / GitHub Release).
+ *  Tempel link APK di antara tanda kutip di bawah ini. */
+const MOBILE_DOWNLOAD_URL = 'https://drive.google.com/file/d/1aM-N-_rwONFsrLiG02DhaQQ-kVLKv6qy/view?usp=sharing';
 
 /** false = tracking tetap bisa dimulai dari browser seperti biasa (hanya muncul anjuran
  *  install aplikasi desktop). Ubah jadi true kalau installer sudah dibagikan ke karyawan
@@ -127,7 +130,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
   const isAbsenSiangDone = !!entry.absenSiang;
   const isTodoListDone = entry.todos.length > 0;
   const isReadyForHubstaff = isAbsenPagiDone && isTodoListDone;
-  const showInstallBanner = !isNativeTrackerApp && (REQUIRE_DESKTOP_FOR_TRACKING || !!DESKTOP_DOWNLOAD_URL);
+  const showInstallBanner = !isNativeTrackerApp && (REQUIRE_DESKTOP_FOR_TRACKING || !!DESKTOP_DOWNLOAD_URL || !!MOBILE_DOWNLOAD_URL);
 
   // Sumber kebenaran total waktu tracking adalah entry.hubstaffSeconds di Firebase (per akun,
   // per TANGGAL — jadi otomatis "reset" tiap hari karena entry-nya sendiri per-tanggal, dan
@@ -554,14 +557,16 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
       showToast('Anda sudah memakai aplikasi desktop WFA System.', 'info');
       return;
     }
-    // Coba buka protokol hubstaff URI scheme jika terinstall di desktop
-    window.location.href = 'hubstaff://';
     setShowLaunchModal('desktop');
   };
 
   const handleOpenMobile = () => {
     if (!isReadyForHubstaff) {
       showToast('Hubstaff terkunci. Silakan penuhi status persiapan kerja.', 'warning');
+      return;
+    }
+    if (isAndroidApp) {
+      showToast('Anda sudah memakai aplikasi Android WFA System.', 'info');
       return;
     }
     setShowLaunchModal('mobile');
@@ -826,42 +831,60 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
           </div>
         )}
 
-        {/* Anjuran / kewajiban install aplikasi desktop (hanya tampil saat dibuka lewat browser) */}
+        {/* Anjuran / kewajiban install aplikasi WFA System (hanya tampil saat dibuka lewat browser) */}
         {showInstallBanner && (
           <div className="p-5 rounded-xl border border-blue-200 bg-blue-50/60 space-y-3">
             <div className="flex items-center gap-2 text-blue-900 font-bold text-sm">
               <Laptop className="w-4 h-4" />
               <span>
                 {REQUIRE_DESKTOP_FOR_TRACKING
-                  ? 'Install aplikasi desktop untuk memulai tracking'
-                  : 'Disarankan memakai aplikasi desktop WFA System'}
+                  ? 'Install aplikasi WFA System untuk memulai tracking'
+                  : 'Disarankan memakai aplikasi WFA System (Desktop / Android)'}
               </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Anda sedang membuka WFA System lewat browser. Aplikasi desktop membuat time tracking
-              lebih stabil selama Anda bekerja.
+              Anda sedang membuka WFA System lewat browser. Memakai aplikasi WFA System membuat time tracking,
+              deteksi aktivitas, dan tangkap layar berjalan lebih stabil selama Anda bekerja.
             </p>
             <ol className="text-xs text-slate-700 space-y-1 list-decimal list-inside">
-              <li>Download dan install aplikasi WFA System</li>
-              <li>Buka aplikasinya, login dengan akun yang sama</li>
+              <li>Download dan install aplikasi WFA System (Laptop atau HP Android)</li>
+              <li>Buka aplikasinya, login dengan akun WFA System yang sama</li>
               <li>Buka menu Hubstaff, lalu tekan Mulai</li>
             </ol>
-            {DESKTOP_DOWNLOAD_URL ? (
-              <a
-                href={DESKTOP_DOWNLOAD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Aplikasi WFA System</span>
-              </a>
-            ) : (
-              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-500 font-semibold text-xs">
-                <Download className="w-3.5 h-3.5" />
-                <span>Link download belum diatur. Hubungi HRD/IT.</span>
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {DESKTOP_DOWNLOAD_URL ? (
+                <a
+                  href={DESKTOP_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Aplikasi Desktop</span>
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-500 font-semibold text-xs">
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Link Desktop belum diatur</span>
+                </span>
+              )}
+              {MOBILE_DOWNLOAD_URL ? (
+                <a
+                  href={MOBILE_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span>Download Aplikasi Android (APK)</span>
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-500 font-semibold text-xs">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Link APK Android belum diatur</span>
+                </span>
+              )}
+            </div>
           </div>
         )}
 
@@ -1003,7 +1026,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-800">Aplikasi Mobile</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Android / iOS</p>
+              <p className="text-xs text-slate-400 mt-0.5">Android (APK)</p>
             </div>
 
             {!isReadyForHubstaff ? (
@@ -1022,35 +1045,50 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
                 className="w-full max-w-xs mx-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
               >
                 <Unlock className="w-3.5 h-3.5" />
-                <span>Buka di Mobile</span>
+                <span>Download / Buka Mobile</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Footer Card 2: Buka Hubstaff di Browser */}
+        {/* Footer Card 2: Unduh Aplikasi WFA System */}
         <div className="pt-2 border-t border-slate-100 space-y-2">
           <p className="text-xs text-slate-500 flex items-center gap-1.5">
             <span className="text-slate-400">ⓘ</span>
-            <span>Jika aplikasi tidak terbuka otomatis, gunakan Hubstaff web:</span>
+            <span>Belum punya aplikasinya? Download installer resmi WFA System:</span>
           </p>
-          <a
-            href="https://app.hubstaff.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-all shadow-2xs"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-            <span>Buka Hubstaff di Browser</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            {DESKTOP_DOWNLOAD_URL && (
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-all shadow-2xs"
+              >
+                <Download className="w-3.5 h-3.5 text-blue-600" />
+                <span>Download WFA System Desktop</span>
+              </a>
+            )}
+            {MOBILE_DOWNLOAD_URL && (
+              <a
+                href={MOBILE_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-all shadow-2xs"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Download WFA System Android (APK)</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* CARD 3: CARA MENGGUNAKAN HUBSTAFF */}
+      {/* CARD 3: CARA MENGGUNAKAN TIME TRACKING */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
         <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
           <HelpCircle className="w-4 h-4 text-blue-600" />
-          <span>Cara Menggunakan Hubstaff</span>
+          <span>Cara Menggunakan Time Tracking</span>
         </div>
 
         <ol className="space-y-3.5 text-xs text-slate-700">
@@ -1058,14 +1096,14 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
             <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
               1
             </span>
-            <span className="leading-relaxed">Buka aplikasi Hubstaff di laptop atau HP Anda</span>
+            <span className="leading-relaxed">Buka aplikasi WFA System di laptop (Desktop) atau HP Android (APK) Anda</span>
           </li>
 
           <li className="flex items-start gap-3">
             <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
               2
             </span>
-            <span className="leading-relaxed">Pilih project / organisasi Numeta</span>
+            <span className="leading-relaxed">Login dengan akun WFA System Anda, lalu selesaikan Absen Pagi dan To-Do List</span>
           </li>
 
           <li className="flex items-start gap-3">
@@ -1122,7 +1160,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* Modal Dialog Peluncuran Hubstaff Desktop/Mobile */}
+      {/* Modal Dialog Download Aplikasi WFA System Desktop/Mobile */}
       {showLaunchModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-5 animate-in zoom-in-95 duration-150">
@@ -1134,7 +1172,7 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
                   <Smartphone className="w-5 h-5 text-blue-600" />
                 )}
                 <span>
-                  {showLaunchModal === 'desktop' ? 'Membuka Hubstaff Desktop' : 'Hubstaff Mobile'}
+                  {showLaunchModal === 'desktop' ? 'Aplikasi WFA System Desktop' : 'Aplikasi WFA System Android (APK)'}
                 </span>
               </h3>
               <button
@@ -1147,7 +1185,9 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
 
             <div className="space-y-3 text-xs text-slate-600">
               <p>
-                Permintaan peluncuran aplikasi Hubstaff telah dikirim ke sistem operasi Anda.
+                {showLaunchModal === 'desktop'
+                  ? 'Gunakan aplikasi desktop resmi WFA System untuk tracking aktivitas, mouse/keyboard, dan tangkap layar secara stabil di laptop Anda.'
+                  : 'Gunakan aplikasi Android resmi WFA System (.apk) agar timer tetap berjalan di latar belakang, mendukung tangkap layar, dan pelacakan aktivitas di HP.'}
               </p>
               <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 text-blue-900">
                 <div className="font-bold">Organisasi Terhubung:</div>
@@ -1155,20 +1195,26 @@ export const HubstaffView: React.FC<HubstaffViewProps> = ({ onNavigate }) => {
                 <div className="mt-1 text-[11px] text-blue-700">Akun: {currentUser.email}</div>
               </div>
               <p className="text-[11px] text-slate-500">
-                Jika aplikasi belum terinstall, Anda dapat mengunduhnya langsung dari situs resmi Hubstaff atau mengakses via web browser.
+                Setelah terinstall, buka aplikasi WFA System lalu login dengan email yang sama. Anda juga tetap dapat menekan tombol Mulai Tracking langsung dari halaman ini.
               </p>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <a
-                href="https://app.hubstaff.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Buka Hubstaff Web</span>
-              </a>
+              {(showLaunchModal === 'desktop' ? DESKTOP_DOWNLOAD_URL : MOBILE_DOWNLOAD_URL) ? (
+                <a
+                  href={showLaunchModal === 'desktop' ? DESKTOP_DOWNLOAD_URL : MOBILE_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{showLaunchModal === 'desktop' ? 'Download WFA System Desktop' : 'Download WFA System APK'}</span>
+                </a>
+              ) : (
+                <span className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 font-semibold text-xs">
+                  Link APK Mobile belum diatur. Hubungi HRD/IT.
+                </span>
+              )}
               <button
                 onClick={() => setShowLaunchModal(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
